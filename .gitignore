@@ -1,0 +1,15 @@
+node_modules/
+dist/
+uploads/
+server/data/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+.vercel/
+.netlify/
+.wrangler/
+test-results/
+playwright-report/
+*.tsbuildinfo

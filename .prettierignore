@@ -1,0 +1,10 @@
+dist
+client/dist
+node_modules
+server/data
+uploads
+test-results
+playwright-report
+package-lock.json
+client/public
+*.md

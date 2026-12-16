@@ -1,4 +1,4 @@
-import type { StorageAdapter } from '../shared/storage';
+import type { StorageAdapter } from '../shared/storage.js';
 import type {
   EnvelopeRecord,
   ExperienceKind,
@@ -8,8 +8,8 @@ import type {
   OpenMethod,
   Photo,
   ThemeId,
-} from '../shared/types';
-import { EXPERIENCE_KINDS } from '../shared/types';
+} from '../shared/types.js';
+import { EXPERIENCE_KINDS } from '../shared/types.js';
 import type {
   DecisionData,
   EidiData,
@@ -22,8 +22,8 @@ import type {
   WallMessage,
   WeddingData,
   WeddingEvent,
-} from '../shared/experiences';
-import { makeEnvelopeId, makeReplyId, makeSenderToken } from './lib/crypto';
+} from '../shared/experiences.js';
+import { makeEnvelopeId, makeReplyId, makeSenderToken } from './lib/crypto.js';
 
 const DAY = 24 * 3600_000;
 const SAMPLE_TTL = 30 * DAY; // demo copies, refreshed on boot like envelope samples

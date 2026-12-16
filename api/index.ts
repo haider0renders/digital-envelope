@@ -1,12 +1,12 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { createApp } from '../server/app';
-import { ensureSamples } from '../server/seed';
-import { ensureExperienceSamples } from '../server/seedExperiences';
+import { createApp } from '../server/app.js';
+import { ensureSamples } from '../server/seed.js';
+import { ensureExperienceSamples } from '../server/seedExperiences.js';
 import {
   createSupabaseStorageFromEnv,
   type SupabaseStorageAdapter,
-} from '../server/storage/SupabaseStorageAdapter';
-import { logger } from '../server/lib/logs';
+} from '../server/storage/SupabaseStorageAdapter.js';
+import { logger } from '../server/lib/logs.js';
 
 /**
  * Vercel Function entry point.

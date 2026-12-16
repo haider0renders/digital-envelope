@@ -1,8 +1,8 @@
-import type { StorageAdapter } from '../shared/storage';
-import type { EnvelopeRecord, Photo } from '../shared/types';
-import { SAMPLES } from './sampleContent';
-import { makeEnvelopeId, makeSenderToken } from './lib/crypto';
-import { makePlaceholderPhoto } from './lib/placeholder';
+import type { StorageAdapter } from '../shared/storage.js';
+import type { EnvelopeRecord, Photo } from '../shared/types.js';
+import { SAMPLES } from './sampleContent.js';
+import { makeEnvelopeId, makeSenderToken } from './lib/crypto.js';
+import { makePlaceholderPhoto } from './lib/placeholder.js';
 
 const SAMPLE_TTL = 30 * 24 * 3600_000; // long-lived demo copies, refreshed on boot
 

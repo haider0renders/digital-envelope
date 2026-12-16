@@ -1,4 +1,4 @@
-import type { EnvelopeInput, LetterFont, MusicTrack, OpenMethod, ThemeId } from '../../shared/types';
+import type { EnvelopeInput, LetterFont, MusicTrack, OpenMethod, ThemeId } from '../../shared/types.js';
 import {
   EXPIRY_HOURS,
   LETTER_FONTS,
@@ -6,7 +6,7 @@ import {
   MUSIC_TRACKS,
   OPEN_METHODS,
   THEME_IDS,
-} from '../../shared/types';
+} from '../../shared/types.js';
 import { z } from 'zod';
 
 /** Strip control chars / bidi overrides and cap length. React escapes on render. */

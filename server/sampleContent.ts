@@ -1,4 +1,4 @@
-import type { LetterFont, ThemeId } from '../shared/types';
+import type { LetterFont, ThemeId } from '../shared/types.js';
 
 export interface SampleSpec {
   theme: ThemeId;

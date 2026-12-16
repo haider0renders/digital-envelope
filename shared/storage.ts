@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from './types';
+import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from './types.js';
 
 /**
  * StorageAdapter is the only seam between the app and persistence.

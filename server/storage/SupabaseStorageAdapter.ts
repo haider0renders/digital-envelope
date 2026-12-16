@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { StorageAdapter } from '../../shared/storage';
-import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from '../../shared/types';
-import { env } from '../config';
-import { logger } from '../lib/logs';
+import type { StorageAdapter } from '../../shared/storage.js';
+import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from '../../shared/types.js';
+import { env } from '../config.js';
+import { logger } from '../lib/logs.js';
 
 interface EnvelopeRow {
   id: string;

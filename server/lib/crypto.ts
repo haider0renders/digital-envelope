@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { customAlphabet } from 'nanoid';
-import { NANOID_ALPHABET } from '../../shared/types';
+import { NANOID_ALPHABET } from '../../shared/types.js';
 
 /** 7 URL-safe characters, no look-alikes (0/O, 1/l/I). ~42 bits of entropy. */
 export const makeEnvelopeId = customAlphabet(NANOID_ALPHABET, 7);

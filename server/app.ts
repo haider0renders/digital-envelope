@@ -3,18 +3,18 @@ import multer from 'multer';
 import compression from 'compression';
 import { rateLimit } from 'express-rate-limit';
 import fs from 'node:fs';
-import type { EnvelopeAccess, EnvelopeRecord, PublicEnvelope, Reply } from '../shared/types';
-import { LIMITS } from '../shared/types';
-import type { StorageAdapter } from '../shared/storage';
-import { hashPassword, makeEnvelopeId, makeReplyId, makeSenderToken, verifyPassword } from './lib/crypto';
-import { cleanText, parseCreatePayload, isValidEnvelopeId, isValidSenderToken } from './lib/validate';
-import { sniffAudio, sniffImage } from './lib/mime';
-import { env } from './config';
-import { logger } from './lib/logs';
-import { checkDisk, invalidateDiskCache, readAudioDurationMs } from './lib/media';
-import { registerExperienceRoutes } from './experiences';
-import { listExperienceSamples } from './seedExperiences';
-import { computeCapsuleWindow } from './lib/capsule';
+import type { EnvelopeAccess, EnvelopeRecord, PublicEnvelope, Reply } from '../shared/types.js';
+import { LIMITS } from '../shared/types.js';
+import type { StorageAdapter } from '../shared/storage.js';
+import { hashPassword, makeEnvelopeId, makeReplyId, makeSenderToken, verifyPassword } from './lib/crypto.js';
+import { cleanText, parseCreatePayload, isValidEnvelopeId, isValidSenderToken } from './lib/validate.js';
+import { sniffAudio, sniffImage } from './lib/mime.js';
+import { env } from './config.js';
+import { logger } from './lib/logs.js';
+import { checkDisk, invalidateDiskCache, readAudioDurationMs } from './lib/media.js';
+import { registerExperienceRoutes } from './experiences.js';
+import { listExperienceSamples } from './seedExperiences.js';
+import { computeCapsuleWindow } from './lib/capsule.js';
 
 export interface CreateAppOptions {
   /** Persistence seam: SQLite locally, Supabase when deployed. */

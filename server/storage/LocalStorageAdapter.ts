@@ -1,6 +1,6 @@
-import type { StorageAdapter } from '../../shared/storage';
-import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from '../../shared/types';
-import type { DB } from '../db';
+import type { StorageAdapter } from '../../shared/storage.js';
+import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from '../../shared/types.js';
+import type { DB } from '../db.js';
 import fs from 'node:fs';
 import path from 'node:path';
 

@@ -1,8 +1,8 @@
 import type { Express, Request, RequestHandler, Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import type { StorageAdapter } from '../shared/storage';
-import type { ExperienceKind, ExperienceRecord } from '../shared/types';
+import type { StorageAdapter } from '../shared/storage.js';
+import type { ExperienceKind, ExperienceRecord } from '../shared/types.js';
 import type {
   DecisionData,
   EidiData,
@@ -12,11 +12,11 @@ import type {
   ShukriyaData,
   WallMessage,
   WeddingData,
-} from '../shared/experiences';
-import { makeEnvelopeId, makeReplyId, makeSenderToken } from './lib/crypto';
-import { cleanText } from './lib/validate';
-import { drawDerangement, pairKey } from './lib/derange';
-import { logger } from './lib/logs';
+} from '../shared/experiences.js';
+import { makeEnvelopeId, makeReplyId, makeSenderToken } from './lib/crypto.js';
+import { cleanText } from './lib/validate.js';
+import { drawDerangement, pairKey } from './lib/derange.js';
+import { logger } from './lib/logs.js';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;

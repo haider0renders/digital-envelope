@@ -12,6 +12,10 @@ const EnvSchema = z.object({
   UPLOAD_DIR: z.string().optional(),
   DB_PATH: z.string().optional(),
   PUBLIC_BASE_URL: z.string().url().optional().or(z.literal('')),
+  // Hosted storage (Supabase Postgres + Storage). Required only when deployed.
+  SUPABASE_URL: z.string().url().optional().or(z.literal('')),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().min(1).default('envelopes'),
   MAX_DISK_MB: z.coerce.number().int().positive().default(2048),
   MIN_FREE_MB: z.coerce.number().int().positive().default(300),
   ENABLE_PWA: z

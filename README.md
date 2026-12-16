@@ -303,7 +303,7 @@ interface StorageAdapter {
 }
 ```
 
-Swapping to Supabase/S3/R2 means writing one new adapter and changing the single instantiation in `server/index.ts`; route handlers never touch SQL or the filesystem. Schema changes are versioned migrations in `server/db.ts` (v1 envelopes/replies/photos, v2 voice notes, replies with voice, experiences, capsules, samples), so existing databases and links keep working after an upgrade.
+Swapping to Supabase/S3/R2 means writing one new adapter and changing the single instantiation in `server/index.ts` or `api/index.ts`; route handlers never touch SQL or the filesystem. A Supabase (Postgres + Storage) adapter ships in `server/storage/SupabaseStorageAdapter.ts` for the hosted deployment described below, while local dev keeps SQLite. Schema changes are versioned migrations in `server/db.ts` (v1 envelopes/replies/photos, v2 voice notes, replies with voice, experiences, capsules, samples), so existing databases and links keep working after an upgrade.
 
 ### Configuration (environment)
 
@@ -318,9 +318,29 @@ All values are parsed and validated with Zod in `server/config.ts` at boot (inva
 | `UPLOAD_DIR` | `uploads` | Photos + voice note files |
 | `DB_PATH` | `<DATA_DIR>/envelopes.db` | Explicit SQLite file override |
 | `PUBLIC_BASE_URL` | *(derived)* | Public origin used when building share links behind a proxy |
+| `SUPABASE_URL` | — | Hosted only: your Supabase project URL (`https://<ref>.supabase.co`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | — | Hosted only: server-side Supabase `service_role` key (never expose to the client) |
+| `SUPABASE_STORAGE_BUCKET` | `envelopes` | Hosted only: public Storage bucket for photos and voice notes |
 | `MAX_DISK_MB` | `2048` | Disk guard: refuse uploads when project data exceeds this |
 | `MIN_FREE_MB` | `300` | Disk guard: refuse uploads when free disk space is below this |
 | `ENABLE_PWA`, `LOG_PRETTY` | — | Parsed and reserved for future toggles (no service worker ships; logs are always JSON lines) |
+
+### Deploy free: Vercel (Hobby) + Supabase (Free)
+
+The local app keeps using SQLite with zero setup. For a hosted deployment, the same Express routes run as one Vercel Function (`api/index.ts`) and persist everything through `SupabaseStorageAdapter` (`server/storage/SupabaseStorageAdapter.ts`): envelope/experience metadata in Postgres, photos and voice notes in a public Storage bucket. No server sleeps and no paid services are required.
+
+1. **Create a Supabase project** (Free plan) and open **SQL Editor**. Paste and run [`supabase/schema.sql`](./supabase/schema.sql). It creates the four tables (`envelopes`, `replies`, `samples`, `experiences`), enables RLS with no client policies, grants access to `service_role`, creates the public `envelopes` storage bucket, and asks PostgREST to reload its schema.
+2. **Copy credentials** from **Project Settings -> API Keys**: the project URL and the `service_role` secret (legacy JWT or `sb_secret_...` both work). Keep them server-side only.
+3. **(Optional) Seed demo samples before the first request** using the project env vars in your shell (they are read from the environment and never committed):
+   ```bash
+   SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service-role-key> npm run seed:cloud
+   ```
+   The deployed function also seeds lazily on the first `/api/samples`, `/api/x/samples` or health request, and cleans up expired rows at most every 5 minutes per instance.
+4. **Import the GitHub repo into Vercel** (Hobby plan). `vercel.json` supplies the build (`npm run build`), output directory (`dist/client`), function entry (`api/index.ts`, 60 s max duration), API/SPA rewrites and immutable asset caching.
+5. **Add Vercel environment variables** (Production, and Preview if desired): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=envelopes`, and optionally `PUBLIC_BASE_URL=https://<project>.vercel.app` (share links also derive the origin per request). Redeploy after changing variables.
+6. **Verify** `https://<project>.vercel.app/healthz` returns `ok: true`, then create → open → reply on an envelope and check `/x` samples. Media URLs point at `…/storage/v1/object/public/envelopes/…`.
+
+Hosted caveats: Vercel Functions cap a single request body at about **4.5 MB**. The builder compresses each photo in the browser (WebP, max 1600 px) and allows up to 10 photos / 24 MB for local runs, so a hosted create with several large photos can hit the platform limit before the app's own 24 MB guard; the envelope limit on Vercel is therefore effectively smaller (keep total upload under ~4.5 MB). Local SQLite mode is unchanged and still supports the full 24 MB.
 
 ### API
 

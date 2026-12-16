@@ -23,5 +23,5 @@
       "@/*": ["client/src/*"]
     }
   },
-  "include": ["client/src", "shared", "server", "config", "vite.config.ts"]
+  "include": ["client/src", "shared", "server", "api", "config", "scripts/seed-supabase.ts", "vite.config.ts"]
 }

@@ -6,6 +6,8 @@ Pick a theme, write a letter, add photos and an optional voice note, seal it wit
 
 Built with **React + Vite + TypeScript** on the front end and **Express + SQLite** on the back end. A quality-tier system (`high` / `medium` / `low`) keeps animations, particles, blur/shadows and audio waveforms inside a budget on slower phones.
 
+**Live demo:** <https://timeline-envelops.vercel.app> — hosted on Vercel (Hobby) with Supabase (Free) for Postgres and media storage. No account needed.
+
 ---
 
 ## Quick start

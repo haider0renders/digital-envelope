@@ -1,5 +1,6 @@
 import type { StorageAdapter } from '../../shared/storage.js';
 import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from '../../shared/types.js';
+import { parseStoredMusic, serializeMusic } from '../../shared/music.js';
 import type { DB } from '../db.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +56,7 @@ function rowToRecord(row: EnvelopeRow): EnvelopeRecord {
     letterFont: row.letter_font as EnvelopeRecord['letterFont'],
     loveMeter: row.love_meter,
     photos,
-    music: row.music as EnvelopeRecord['music'],
+    music: parseStoredMusic(row.music),
     passwordHash: row.password_hash,
     unlockAt: row.unlock_at,
     createdAt: row.created_at,
@@ -130,6 +131,7 @@ export class LocalStorageAdapter implements StorageAdapter {
       )
       .run({
         ...e,
+        music: serializeMusic(e.music),
         photos: JSON.stringify(e.photos),
         voice: e.voice ? JSON.stringify(e.voice) : null,
       });

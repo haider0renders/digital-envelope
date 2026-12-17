@@ -2,6 +2,16 @@
 // Shared types used by both the Express server and the React client.
 // ---------------------------------------------------------------------------
 
+import type { MusicSelection } from './music.js';
+export type {
+  CustomMediaKind,
+  CustomMusic,
+  LibraryMusic,
+  MusicProvider,
+  MusicSelection,
+  NoneMusic,
+} from './music.js';
+
 export const THEME_IDS = [
   'love',
   'birthday',
@@ -27,9 +37,6 @@ export type ExpiryHours = (typeof EXPIRY_HOURS)[number];
 
 export const LETTER_FONTS = ['caveat', 'dancing', 'homemade', 'kalam'] as const;
 export type LetterFont = (typeof LETTER_FONTS)[number];
-
-export const MUSIC_TRACKS = ['none', 'tender', 'playful', 'night', 'musicbox'] as const;
-export type MusicTrack = (typeof MUSIC_TRACKS)[number];
 
 /** A single reply left by the receiver on the private sender page. */
 export interface Reply {
@@ -65,7 +72,7 @@ export interface EnvelopeInput {
   letter: string;
   letterFont: LetterFont;
   loveMeter: number;
-  music: MusicTrack;
+  music: MusicSelection;
   expiryHours: ExpiryHours;
   password?: string;
   unlockAt?: number | null;
@@ -85,7 +92,7 @@ export interface EnvelopeRecord {
   letterFont: LetterFont;
   loveMeter: number;
   photos: Photo[];
-  music: MusicTrack;
+  music: MusicSelection;
   passwordHash: string | null;
   unlockAt: number | null;
   createdAt: number;
@@ -108,7 +115,7 @@ export interface PublicEnvelope {
   letterFont: LetterFont;
   loveMeter: number;
   photos: Photo[];
-  music: MusicTrack;
+  music: MusicSelection;
   expiresAt: number;
   unlockAt: number | null;
   hasPassword: boolean;
@@ -214,9 +221,6 @@ export function isOpenMethod(v: unknown): v is OpenMethod {
 }
 export function isLetterFont(v: unknown): v is LetterFont {
   return typeof v === 'string' && (LETTER_FONTS as readonly string[]).includes(v);
-}
-export function isMusicTrack(v: unknown): v is MusicTrack {
-  return typeof v === 'string' && (MUSIC_TRACKS as readonly string[]).includes(v);
 }
 export function isExpiryHours(v: unknown): v is ExpiryHours {
   return typeof v === 'number' && (EXPIRY_HOURS as readonly number[]).includes(v);

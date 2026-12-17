@@ -115,7 +115,7 @@ function CapsuleCreate() {
           letter: letter.trim(),
           letterFont: 'caveat',
           loveMeter: 100,
-          music: 'none',
+          music: { kind: 'none' },
           expiryHours: 24,
         },
         [],

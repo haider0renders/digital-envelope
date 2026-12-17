@@ -14,7 +14,6 @@ import {
   ImagePlus,
   Lock,
   MessageCircle,
-  Music as MusicIcon,
   Plus,
   Send,
   Sparkles,
@@ -26,12 +25,13 @@ import type {
   CreateResponse,
   ExpiryHours,
   LetterFont,
-  MusicTrack,
+  MusicSelection,
   OpenMethod,
   PublicEnvelope,
   ThemeId,
 } from '@shared/types';
-import { EXPIRY_HOURS, LETTER_FONTS, LIMITS, MUSIC_TRACKS } from '@shared/types';
+import { EXPIRY_HOURS, LETTER_FONTS, LIMITS } from '@shared/types';
+import { NO_MUSIC, parseStoredMusic } from '@shared/music';
 import { THEME_LIST, getTheme, themeBackground } from '@/themes';
 import { useI18n, LanguageToggle, formatDuration } from '@/lib/i18n';
 import { createEnvelope, ApiError, type OutgoingPhoto } from '@/lib/api';
@@ -39,9 +39,12 @@ import { dataUrlToBlob, preparePhoto, type PreparedPhoto } from '@/lib/image';
 import { sound } from '@/lib/sound';
 import { useCopy } from '@/lib/useCopy';
 import { isRTLText } from '@/lib/text';
+import { musicSelectionLabel } from '@/lib/musicLabels';
+import { releaseObjectUrl } from '@/lib/objectUrl';
 import { Button, Chip, StepDots, TextArea, TextInput, Toggle } from '@/components/ui';
 import { ThemeBackdrop } from '@/components/ThemeBackdrop';
 import { Experience } from '@/components/Experience';
+import { MusicPicker } from '@/components/MusicPicker';
 import { VoiceRecorder, type BuilderVoice } from '@/components/VoiceRecorder';
 
 const STEP_COUNT = 8;
@@ -61,7 +64,7 @@ interface Draft {
   taps: number;
   letter: string;
   letterFont: LetterFont;
-  music: MusicTrack;
+  music: MusicSelection;
   expiryHours: ExpiryHours;
   passwordEnabled: boolean;
   password: string;
@@ -78,7 +81,7 @@ const DEFAULT_DRAFT: Draft = {
   taps: 3,
   letter: '',
   letterFont: 'caveat',
-  music: 'none',
+  music: NO_MUSIC,
   expiryHours: 10,
   passwordEnabled: false,
   password: '',
@@ -92,13 +95,6 @@ const FONT_LABEL = {
   dancing: 'Dancing',
   homemade: 'Homemade',
   kalam: 'Kalam',
-} as const;
-
-const MUSIC_LABEL = {
-  tender: 'b_musicTender',
-  playful: 'b_musicPlayful',
-  night: 'b_musicNight',
-  musicbox: 'b_musicMusicbox',
 } as const;
 
 const EXPIRY_LABEL = {
@@ -126,9 +122,7 @@ function loadDraft(): Draft {
       letterFont: (LETTER_FONTS as readonly string[]).includes(String(parsed.letterFont))
         ? (parsed.letterFont as LetterFont)
         : DEFAULT_DRAFT.letterFont,
-      music: (MUSIC_TRACKS as readonly string[]).includes(String(parsed.music))
-        ? (parsed.music as MusicTrack)
-        : DEFAULT_DRAFT.music,
+      music: parseStoredMusic(parsed.music),
       expiryHours: (EXPIRY_HOURS as readonly number[]).includes(Number(parsed.expiryHours))
         ? (parsed.expiryHours as ExpiryHours)
         : DEFAULT_DRAFT.expiryHours,
@@ -151,7 +145,8 @@ export default function Builder() {
   const [draft, setDraft] = useState<Draft>(() => loadDraft());
   const [step, setStep] = useState(0);
   const [photos, setPhotos] = useState<BuilderPhoto[]>([]);
-  const [voice, setVoice] = useState<BuilderVoice | null>(null);
+  const [voice, setVoiceState] = useState<BuilderVoice | null>(null);
+  const voiceRef = useRef<BuilderVoice | null>(null);
   const [busyPhotos, setBusyPhotos] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(false);
@@ -167,6 +162,25 @@ export default function Builder() {
     setDraft((d) => ({ ...d, [key]: value }));
     setError('');
   }, []);
+
+  /**
+   * The builder owns the lifted voice note (including its blob URL) so it can
+   * survive the recorder panel unmounting between steps and the live preview.
+   */
+  const setVoice = useCallback((next: BuilderVoice | null) => {
+    const prev = voiceRef.current;
+    if (prev && prev.url !== next?.url) releaseObjectUrl(prev.url);
+    voiceRef.current = next;
+    setVoiceState(next);
+  }, []);
+
+  useEffect(
+    () => () => {
+      releaseObjectUrl(voiceRef.current?.url);
+      voiceRef.current = null;
+    },
+    [],
+  );
 
   // Draft persistence (no photo bytes, no password value)
   useEffect(() => {
@@ -336,6 +350,7 @@ export default function Builder() {
     localStorage.removeItem(DRAFT_KEY);
     setDraft(DEFAULT_DRAFT);
     setPhotos([]);
+    setVoice(null);
     setResult(null);
     setStep(0);
     setError('');
@@ -579,7 +594,6 @@ export default function Builder() {
                         onClick={() => {
                           update('theme', item.id);
                           update('letterFont', item.letterFont);
-                          update('music', item.music);
                           update('loveMeter', item.hasLoveMeter ? 100 : 100);
                           sound.sfx('pop');
                         }}
@@ -957,39 +971,11 @@ export default function Builder() {
               {/* STEP 5 · EXTRAS */}
               {step === 5 && (
                 <div className="space-y-3">
-                  <div
-                    className="rounded-[24px] border p-4 shadow-soft backdrop-blur-md"
-                    style={{ background: p.surface, borderColor: p.surfaceLine }}
-                  >
-                    <p className="flex items-center gap-2 font-serif-display text-[16px] font-semibold">
-                      <MusicIcon className="h-4 w-4" style={{ color: p.accent }} />
-                      {t('b_music')}
-                    </p>
-                    <div className="mt-2 grid grid-cols-3 gap-1.5">
-                      <Chip
-                        active={draft.music === 'none'}
-                        accent={p.accent}
-                        onClick={() => update('music', 'none')}
-                      >
-                        {t('b_musicNone')}
-                      </Chip>
-                      {(Object.keys(MUSIC_LABEL) as Exclude<MusicTrack, 'none'>[]).map((track) => (
-                        <Chip
-                          key={track}
-                          active={draft.music === track}
-                          accent={p.accent}
-                          onClick={() => {
-                            update('music', track);
-                            sound.unlock();
-                            sound.playMusic(track);
-                          }}
-                        >
-                          {t(MUSIC_LABEL[track])}
-                        </Chip>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-[10px] leading-snug opacity-45">{t('b_musicNote')}</p>
-                  </div>
+                  <MusicPicker
+                    theme={draft.theme}
+                    value={draft.music}
+                    onChange={(next) => update('music', next)}
+                  />
 
                   <div
                     className="rounded-[24px] border p-4 shadow-soft backdrop-blur-md"
@@ -1215,7 +1201,7 @@ export default function Builder() {
                         },
                         {
                           label: t('b_music'),
-                          value: draft.music === 'none' ? t('b_musicNone') : t(MUSIC_LABEL[draft.music]),
+                          value: musicSelectionLabel(draft.music, t),
                           onEdit: () => go(5),
                         },
                         {
@@ -1371,16 +1357,26 @@ export default function Builder() {
             className="fixed inset-0 z-[95] overflow-y-auto bg-black/40"
           >
             <div className="relative min-h-full">
-              <Experience envelope={previewEnvelope} />
-              <button
-                type="button"
-                onClick={() => setPreview(false)}
-                aria-label={t('b_closePreview')}
-                className="fixed right-3 top-3 z-[130] inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-black/60 px-4 text-[11px] font-semibold text-white backdrop-blur"
+              <Experience envelope={previewEnvelope} previewBar />
+              <div
+                className="fixed inset-x-0 top-0 z-[130] border-b border-white/15 bg-black/55 pt-[env(safe-area-inset-top)] text-white backdrop-blur-md"
               >
-                <X className="h-3.5 w-3.5" />
-                {t('b_closePreview')}
-              </button>
+                <div className="mx-auto flex h-12 max-w-lg items-center justify-between gap-2 px-3">
+                  <span className="inline-flex items-center gap-1.5 pl-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('b_previewLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPreview(false)}
+                    aria-label={t('b_closePreview')}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/15 px-4 text-[11.5px] font-semibold text-white transition active:scale-95"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('b_closePreview')}
+                  </button>
+                </div>
+              </div>
             </div>
           </motion.div>
         )}

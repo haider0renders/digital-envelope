@@ -12,6 +12,12 @@ import App from './App';
 import { I18nProvider } from './lib/i18n';
 import { PerfProvider, PerfOverlay } from './lib/perf';
 import { sound } from './lib/sound';
+import { registerServiceWorker } from './lib/pwa';
+
+// PWA: module import above already captures `beforeinstallprompt` early.
+// Only register the service worker in production builds so Vite dev never
+// serves a cached shell.
+if (import.meta.env.PROD) registerServiceWorker();
 
 // Some browsers only allow audio after a real gesture. Unlock once, globally.
 if (typeof window !== 'undefined') {

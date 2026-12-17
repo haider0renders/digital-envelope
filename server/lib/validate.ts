@@ -1,12 +1,6 @@
-import type { EnvelopeInput, LetterFont, MusicTrack, OpenMethod, ThemeId } from '../../shared/types.js';
-import {
-  EXPIRY_HOURS,
-  LETTER_FONTS,
-  LIMITS,
-  MUSIC_TRACKS,
-  OPEN_METHODS,
-  THEME_IDS,
-} from '../../shared/types.js';
+import type { EnvelopeInput, LetterFont, OpenMethod, ThemeId } from '../../shared/types.js';
+import { EXPIRY_HOURS, LETTER_FONTS, LIMITS, OPEN_METHODS, THEME_IDS } from '../../shared/types.js';
+import { parseMusicSelection } from '../../shared/music.js';
 import { z } from 'zod';
 
 /** Strip control chars / bidi overrides and cap length. React escapes on render. */
@@ -48,7 +42,7 @@ const CreateSchema = z
     letter: z.string(),
     letterFont: z.string().optional(),
     loveMeter: z.number().optional(),
-    music: z.string().optional(),
+    music: z.unknown().optional(),
     expiryHours: z.number(),
     unlockAt: z.union([z.number(), z.null()]).optional(),
     password: z.string().optional(),
@@ -86,9 +80,9 @@ export function parseCreatePayload(raw: unknown): ParsedCreate {
     ? (r.letterFont as LetterFont)
     : 'caveat';
 
-  const music = (MUSIC_TRACKS as readonly string[]).includes(String(r.music))
-    ? (r.music as MusicTrack)
-    : 'none';
+  const musicResult = parseMusicSelection(r.music);
+  if (!musicResult.ok) throw new Error(musicResult.message);
+  const music = musicResult.value;
 
   const expiryHours = Number(r.expiryHours);
   if (!(EXPIRY_HOURS as readonly number[]).includes(expiryHours)) {

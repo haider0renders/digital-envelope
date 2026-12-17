@@ -1,4 +1,4 @@
-import type { LetterFont, MusicTrack, ThemeId } from '@shared/types';
+import type { LetterFont, ThemeId } from '@shared/types';
 
 export type ParticleShape =
   'heart' | 'star' | 'sparkle' | 'petal' | 'confetti' | 'bubble' | 'rain' | 'gold' | 'flower';
@@ -88,7 +88,6 @@ export interface ThemeConfig {
   surprise: SurpriseKind;
   sealAnim: SealAnim;
   letterFont: LetterFont;
-  music: MusicTrack;
   hasLoveMeter: boolean;
   defaultTo: string;
   defaultFrom: string;
@@ -104,7 +103,6 @@ const love: ThemeConfig = {
   taglineUr: 'اُس کے لیے جو سب کچھ نرم کر دیتا ہے۔',
   sealAnim: 'beat',
   letterFont: 'caveat',
-  music: 'tender',
   hasLoveMeter: true,
   defaultTo: '',
   defaultFrom: '',
@@ -154,7 +152,6 @@ const birthday: ThemeConfig = {
   taglineUr: 'کیک، کنفیٹی، اور ایک بہت زوردار گلے۔',
   sealAnim: 'wiggle',
   letterFont: 'dancing',
-  music: 'playful',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -203,7 +200,6 @@ const eid: ThemeConfig = {
   taglineUr: 'سونے میں لپٹی تھوڑی سی عیدی۔',
   sealAnim: 'glow',
   letterFont: 'kalam',
-  music: 'night',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -253,7 +249,6 @@ const sorry: ThemeConfig = {
   taglineUr: 'ایک نرم معافی، جس کے پیچھے دھوپ منتظر ہے۔',
   sealAnim: 'blink',
   letterFont: 'kalam',
-  music: 'musicbox',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -302,7 +297,6 @@ const anniversary: ThemeConfig = {
   taglineUr: 'روز گولڈ، دو انگوٹھیاں، ایک کہانی۔',
   sealAnim: 'shimmer',
   letterFont: 'dancing',
-  music: 'tender',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -352,7 +346,6 @@ const thankyou: ThemeConfig = {
   taglineUr: 'اُس مہربانی کے لیے جو نظر انداز نہیں ہوئی۔',
   sealAnim: 'sway',
   letterFont: 'homemade',
-  music: 'musicbox',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -401,7 +394,6 @@ const missyou: ThemeConfig = {
   taglineUr: 'وہی چاند، الگ کھڑکیاں۔',
   sealAnim: 'glow',
   letterFont: 'kalam',
-  music: 'night',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -451,7 +443,6 @@ const congrats: ThemeConfig = {
   taglineUr: 'سنہری ستارے اور کنفیٹی والا فخر۔',
   sealAnim: 'shine',
   letterFont: 'caveat',
-  music: 'playful',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -500,7 +491,6 @@ const getwell: ThemeConfig = {
   taglineUr: 'دھوپ، سوپ، اور صحت کی دعاؤں کا باغ۔',
   sealAnim: 'sway',
   letterFont: 'caveat',
-  music: 'musicbox',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -550,7 +540,6 @@ const christmas: ThemeConfig = {
   taglineUr: 'دیودار، برف، اور تھوڑی سی موم بتی۔',
   sealAnim: 'shimmer',
   letterFont: 'caveat',
-  music: 'none',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -601,7 +590,6 @@ const ramadan: ThemeConfig = {
   taglineUr: 'قندیلیں، دعائیں، اور ایک خاموش، سخی مہینہ۔',
   sealAnim: 'glow',
   letterFont: 'kalam',
-  music: 'none',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',
@@ -652,7 +640,6 @@ const shabebarat: ThemeConfig = {
   taglineUr: 'روشنی، رحمت، اور دبی ہوئی دعاؤں کی رات۔',
   sealAnim: 'glow',
   letterFont: 'kalam',
-  music: 'none',
   hasLoveMeter: false,
   defaultTo: '',
   defaultFrom: '',

@@ -11,6 +11,7 @@ import { ParticleSystem } from '@/components/ParticleSystem';
 import { TapFeedback } from '@/components/TapFeedback';
 import { LanguageToggle } from '@/lib/i18n';
 import { sound } from '@/lib/sound';
+import { InstallApp } from '@/components/InstallApp';
 
 function HeroEnvelope({ onOpen }: { onOpen: () => void }) {
   const p = THEMES.love.palette;
@@ -262,9 +263,7 @@ export default function Home() {
               transition={{ delay: 0.35 }}
               className="mt-4 text-[11px] text-[#8d6b7a]"
             >
-              {lang === 'ur'
-                ? 'کوئی اکاؤنٹ نہیں۔ کوئی ایپ نہیں۔ صرف ایک لنک۔'
-                : 'No account. No app. Just a link that disappears.'}
+              {t('home_heroNote')}
             </motion.p>
           </div>
 
@@ -477,6 +476,7 @@ export default function Home() {
           <p className="mx-auto max-w-[420px] font-hand-caveat text-[22px] leading-snug text-[#7a5263]">
             {t('home_footer')}
           </p>
+          <InstallApp className="mt-5" />
           <div className="mt-4 flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.16em] text-[#a88d99]">
             <span>{t('appName')}</span>
             <span aria-hidden="true">·</span>

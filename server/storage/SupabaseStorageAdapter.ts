@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { StorageAdapter } from '../../shared/storage.js';
 import type { EnvelopeRecord, ExperienceRecord, Photo, Reply, VoiceNote } from '../../shared/types.js';
+import { parseStoredMusic, serializeMusic } from '../../shared/music.js';
 import { env } from '../config.js';
 import { logger } from '../lib/logs.js';
 
@@ -85,7 +86,7 @@ function rowToRecord(row: EnvelopeRow): EnvelopeRecord {
     letterFont: row.letter_font as EnvelopeRecord['letterFont'],
     loveMeter: row.love_meter,
     photos: parsePhotos(row.photos),
-    music: row.music as EnvelopeRecord['music'],
+    music: parseStoredMusic(row.music),
     passwordHash: row.password_hash,
     unlockAt: row.unlock_at,
     createdAt: row.created_at,
@@ -160,7 +161,7 @@ export class SupabaseStorageAdapter implements StorageAdapter {
         letter_font: e.letterFont,
         love_meter: e.loveMeter,
         photos: e.photos,
-        music: e.music,
+        music: serializeMusic(e.music),
         password_hash: e.passwordHash,
         unlock_at: e.unlockAt,
         created_at: e.createdAt,

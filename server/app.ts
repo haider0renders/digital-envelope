@@ -545,8 +545,20 @@ export function createApp(options: CreateAppOptions): Express {
       express.static(clientDist, {
         index: false,
         setHeaders: (res, filePath) => {
-          if (/\/assets\/.+\.(js|css|woff2?|png|webp|svg)$/.test(filePath)) {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (/\/assets\/.+\.(js|css|woff2?|png|webp|svg)$/.test(normalized)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (normalized.endsWith('/sw.js')) {
+            res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+            res.setHeader('Service-Worker-Allowed', '/');
+          } else if (normalized.endsWith('/manifest.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+          } else if (
+            /\/icons\/.+\.(png|svg)$/.test(normalized) ||
+            normalized.endsWith('/favicon.svg')
+          ) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
           }
         },
       }),

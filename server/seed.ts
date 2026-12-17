@@ -62,14 +62,7 @@ export async function ensureSamples(
       letterFont: spec.font,
       loveMeter: spec.loveMeter,
       photos,
-      music:
-        spec.theme === 'love'
-          ? 'tender'
-          : spec.theme === 'birthday'
-            ? 'playful'
-            : spec.theme === 'eid'
-              ? 'night'
-              : 'musicbox',
+      music: { kind: 'none' },
       passwordHash: null,
       unlockAt: null,
       createdAt: now,

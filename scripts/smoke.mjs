@@ -25,7 +25,7 @@ function payload(overrides = {}) {
       'Thank you for testing this little envelope.\n\nIt travelled through the whole stack and landed here.',
     letterFont: 'caveat',
     loveMeter: 100,
-    music: 'musicbox',
+    music: { kind: 'none' },
     expiryHours: 1,
     photoCaptions: ['test memory'],
     ...overrides,

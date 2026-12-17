@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Clock, Heart, RotateCcw, Send, Volume2, VolumeX } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Clock,
+  Heart,
+  Loader2,
+  RotateCcw,
+  Send,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type { PublicEnvelope } from '@shared/types';
 import { LIMITS } from '@shared/types';
 import { getTheme } from '@/themes';
 import { useI18n, formatDuration } from '@/lib/i18n';
-import { sound, useMuted } from '@/lib/sound';
+import { sound } from '@/lib/sound';
+import { useBackgroundMusic, type BackgroundMusicState } from '@/lib/musicPlayer';
+import { releaseObjectUrl } from '@/lib/objectUrl';
 import { celebrate } from '@/lib/celebrate';
 import { sendReply, sendVoiceReply } from '@/lib/api';
 import { ThemeBackdrop } from './ThemeBackdrop';
@@ -16,6 +28,7 @@ import { Handwriting } from './Handwriting';
 import { Album } from './Album';
 import { Surprise } from './surprises';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
+import { FloatingVoiceReveal } from './FloatingVoiceReveal';
 import { VoiceRecorder, type BuilderVoice } from './VoiceRecorder';
 import { Button, StepDots } from './ui';
 
@@ -61,38 +74,66 @@ export function TimeLeftChip({
   );
 }
 
-function MusicButton({
-  track,
+function MusicControl({
+  music,
   accent,
   ink,
   surface,
 }: {
-  track: PublicEnvelope['music'];
+  music: BackgroundMusicState;
   accent: string;
   ink: string;
   surface: string;
 }) {
-  const [muted, setMuted] = useMuted();
   const { t } = useI18n();
-  if (track === 'none') return null;
+  const status = music.status;
+  const label =
+    status === 'error'
+      ? t('v_musicError')
+      : status === 'blocked'
+        ? t('v_musicBlocked')
+        : status === 'playing'
+          ? t('v_musicOff')
+          : status === 'paused'
+            ? t('v_musicOn')
+            : t('v_musicLoading');
+  const waiting = status === 'idle' || status === 'loading';
+  const disabled = waiting || status === 'error';
+  const Icon = waiting ? Loader2 : status === 'playing' ? Volume2 : VolumeX;
   return (
     <button
       type="button"
       onClick={() => {
-        sound.unlock();
-        setMuted(!muted);
+        if (status === 'blocked') music.start();
+        else music.toggle();
       }}
-      aria-label={muted ? t('v_musicOn') : t('v_musicOff')}
-      title={muted ? t('v_musicOn') : t('v_musicOff')}
-      className="grid h-[30px] w-[30px] place-items-center rounded-full border backdrop-blur-md active:scale-95"
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      aria-busy={waiting}
+      data-music-status={status}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border backdrop-blur-md transition active:scale-95 disabled:opacity-70"
       style={{ background: surface, borderColor: `${ink}14`, color: ink }}
     >
-      {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+      <Icon
+        className={`h-4 w-4 ${waiting ? 'animate-spin' : ''}`}
+        style={status === 'playing' ? { color: accent } : undefined}
+        aria-hidden="true"
+      />
     </button>
   );
 }
 
-export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; onReplay?: () => void }) {
+export function Experience({
+  envelope,
+  onReplay,
+  previewBar = false,
+}: {
+  envelope: PublicEnvelope;
+  onReplay?: () => void;
+  /** Reserve space for the builder's fixed preview bar so it never covers the header/music controls. */
+  previewBar?: boolean;
+}) {
   const { t, isRTL, lang } = useI18n();
   const theme = getTheme(envelope.theme);
   const p = theme.palette;
@@ -108,11 +149,16 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const reduced = useReducedMotion();
 
+  // Background music stays completely dormant until the seal is broken. The
+  // hook owns its audio element / iframes / timers and cleans up on reset.
+  const music = useBackgroundMusic(envelope.music, phase !== 'sealed');
+  const hasMusic = envelope.music.kind !== 'none';
+
   const sections = useMemo(() => {
-    const list: { kind: 'letter' | 'voice' | 'photos' | 'surprise' | 'reply'; label: string }[] = [
-      { kind: 'letter', label: t('v_sectionLetter') },
-    ];
+    const list: { kind: 'letter' | 'voice' | 'photos' | 'surprise' | 'reply'; label: string }[] =
+      [];
     if (envelope.voice) list.push({ kind: 'voice', label: t('v_sectionVoice') });
+    list.push({ kind: 'letter', label: t('v_sectionLetter') });
     if (envelope.photos.length > 0) list.push({ kind: 'photos', label: t('v_sectionPhotos') });
     list.push({ kind: 'surprise', label: t('v_sectionSurprise') });
     list.push({ kind: 'reply', label: t('v_sectionReply') });
@@ -122,11 +168,6 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
   const burst = useCallback((x: number, y: number, count = 12) => {
     burstRef.current?.burst(x, y, count);
   }, []);
-
-  useEffect(() => {
-    if (envelope.music !== 'none') sound.playMusic(envelope.music);
-    return () => sound.stopMusic();
-  }, [envelope.music]);
 
   useEffect(() => {
     if (!opening) return;
@@ -196,7 +237,10 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
       </div>
 
       {/* top bar */}
-      <header className="safe-top fixed inset-x-0 top-0 z-40">
+      <header
+        className={`fixed inset-x-0 z-40 ${previewBar ? '' : 'safe-top top-0'}`}
+        style={previewBar ? { top: 'calc(48px + env(safe-area-inset-top))' } : undefined}
+      >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-2 px-4 pt-2">
           <div
             className="flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold backdrop-blur-md"
@@ -207,10 +251,27 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
           </div>
           <div className="flex items-center gap-1.5">
             <TimeLeftChip expiresAt={envelope.expiresAt} accent={p.accent} ink={p.ink} surface={p.surface} />
-            <MusicButton track={envelope.music} accent={p.accent} ink={p.ink} surface={p.surface} />
+            {hasMusic && phase === 'content' && (
+              <MusicControl music={music} accent={p.accent} ink={p.ink} surface={p.surface} />
+            )}
           </div>
         </div>
       </header>
+
+      {/* autoplay was blocked — one tap starts the music */}
+      {hasMusic && phase === 'content' && music.blocked && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={music.start}
+            className="pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-[12px] font-semibold shadow-lift backdrop-blur-md transition active:scale-95"
+            style={{ background: p.surface, borderColor: p.surfaceLine, color: p.ink }}
+          >
+            <Volume2 className="h-4 w-4" style={{ color: p.accent }} aria-hidden="true" />
+            {t('v_musicBlocked')}
+          </button>
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {phase !== 'content' ? (
@@ -221,6 +282,7 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
             exit={{ opacity: 0, scale: 1.03 }}
             transition={{ duration: 0.45 }}
             className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-5 pb-10 pt-24"
+            style={previewBar ? { paddingTop: 'calc(9rem + env(safe-area-inset-top))' } : undefined}
           >
             <motion.div
               initial={{ opacity: 0, y: 14 }}
@@ -265,6 +327,7 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 240, damping: 24, delay: 0.1 }}
             className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-4 pb-32 pt-24"
+            style={previewBar ? { paddingTop: 'calc(9rem + env(safe-area-inset-top))' } : undefined}
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
             ref={contentRef}
@@ -301,31 +364,7 @@ export function Experience({ envelope, onReplay }: { envelope: PublicEnvelope; o
                 )}
 
                 {sections[section]?.kind === 'voice' && envelope.voice && (
-                  <div
-                    className="rounded-[30px] border p-5 pb-6 shadow-soft backdrop-blur-md"
-                    style={{ background: p.surface, borderColor: p.surfaceLine }}
-                  >
-                    <div className="text-center">
-                      <span className="text-3xl" aria-hidden="true">
-                        🎙️
-                      </span>
-                      <h2 className="mt-2 font-serif-display text-[23px] font-semibold leading-tight">
-                        {t('v_voiceFrom', { name: envelope.from })}
-                      </h2>
-                      <p className="mt-1 text-[12px] leading-snug opacity-60">{t('v_voiceTapPlay')}</p>
-                    </div>
-                    <div className="mt-5">
-                      <VoiceNotePlayer
-                        src={envelope.voice.url}
-                        durationMs={envelope.voice.durationMs}
-                        mime={envelope.voice.mime}
-                        accent={p.accent}
-                        ink={p.ink}
-                        dark={p.dark}
-                        label={t('v_label')}
-                      />
-                    </div>
-                  </div>
+                  <FloatingVoiceReveal envelope={envelope} theme={theme} />
                 )}
 
                 {sections[section]?.kind === 'photos' && (
@@ -426,7 +465,23 @@ function ReplySection({
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [showVoice, setShowVoice] = useState(false);
-  const [replyVoice, setReplyVoice] = useState<BuilderVoice | null>(null);
+  const [replyVoice, setReplyVoiceState] = useState<BuilderVoice | null>(null);
+  const replyVoiceRef = useRef<BuilderVoice | null>(null);
+
+  const setReplyVoice = useCallback((next: BuilderVoice | null) => {
+    const prev = replyVoiceRef.current;
+    if (prev && prev.url !== next?.url) releaseObjectUrl(prev.url);
+    replyVoiceRef.current = next;
+    setReplyVoiceState(next);
+  }, []);
+
+  useEffect(
+    () => () => {
+      releaseObjectUrl(replyVoiceRef.current?.url);
+      replyVoiceRef.current = null;
+    },
+    [],
+  );
 
   const submit = async () => {
     if (envelope.preview) return;

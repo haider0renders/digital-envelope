@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useMemo, useRef, useState, useEffect, type CSSProperties } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useQuality } from '@/lib/perf';
-import { subscribeRaf } from '@/lib/raf';
 import { useI18n } from '@/lib/i18n';
+import { VOICE_NOTE_VOLUME } from '@/lib/audioLevels';
 
 interface Props {
   src: string;
@@ -27,157 +26,171 @@ function seededBars(seed: number): number[] {
   });
 }
 
-/** Convert an /uploads path to an absolute URL so AudioContext is happy. */
-function absolute(src: string) {
-  if (/^https?:|^blob:|^data:/.test(src)) return src;
-  return new URL(src, window.location.origin).toString();
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
 }
 
 export function VoiceNotePlayer({ src, durationMs, mime, accent, ink, dark, label, compact }: Props) {
   const { t } = useI18n();
   const { budget } = useQuality();
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
-  const [duration, setDuration] = useState(durationMs / 1000);
-  const [levels, setLevels] = useState<number[]>([]);
+  const [duration, setDuration] = useState(() => Math.max(0, durationMs / 1000));
   const [unsupported, setUnsupported] = useState(false);
   const [failed, setFailed] = useState(false);
-  const staticBars = useMemo(() => seededBars(src.length + 3), [src]);
+  const bars = useMemo(() => seededBars(src.length + 3), [src]);
 
-  // canPlayType fallback: some iOS builds refuse webm, for example.
+  // Reset local playback state if the source changes.
+  const srcRef = useRef(src);
   useEffect(() => {
-    const a = document.createElement('audio');
-    const support = a.canPlayType(mime || 'audio/mpeg');
-    if (!mime) return;
-    // "maybe"/"probably" are fine; "" means the browser does not know it.
-    if (support === '') setUnsupported(true);
-  }, [mime]);
-
-  const ensureGraph = useCallback(() => {
-    if (budget.waveform !== 'analyser') return;
+    if (srcRef.current === src) return;
+    srcRef.current = src;
     const audio = audioRef.current;
-    if (!audio || ctxRef.current) return;
-    try {
-      const Ctx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new Ctx();
-      const source = ctx.createMediaElementSource(audio);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.8;
-      source.connect(analyser);
-      analyser.connect(ctx.destination);
-      ctxRef.current = ctx;
-      analyserRef.current = analyser;
-      sourceRef.current = source;
-    } catch {
-      // CORS or unsupported: fall back to the CSS bars.
-      ctxRef.current = null;
+    setPlaying(false);
+    setCurrent(0);
+    setDuration(Math.max(0, durationMs / 1000));
+    setFailed(false);
+    if (audio) {
+      try {
+        audio.pause();
+        audio.load();
+      } catch {
+        /* ignore */
+      }
     }
-  }, [budget.waveform]);
+  }, [src, durationMs]);
 
+  // Media events only — no Web Audio graph. Everything is detached and the
+  // audio resource released on unmount.
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    const onTime = () => setCurrent(audio.currentTime);
-    const onMeta = () => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0.05) setDuration(audio.duration);
+    // React StrictMode re-runs effects in development: the cleanup below strips
+    // `src` to release the resource, so restore it when the effect remounts.
+    if (audio.getAttribute('src') !== src) audio.src = src;
+    audio.volume = VOICE_NOTE_VOLUME;
+
+    const onTime = () => {
+      setCurrent(Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
     };
-    const onEnd = () => {
+    const onMeta = () => {
+      const d = audio.duration;
+      if (Number.isFinite(d) && d > 0.05 && d < 3600) setDuration(d);
+    };
+    const onEnded = () => {
       setPlaying(false);
       setCurrent(0);
-      audio.currentTime = 0;
+      try {
+        audio.currentTime = 0;
+      } catch {
+        /* ignore */
+      }
     };
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onError = () => {
+      setPlaying(false);
+      setFailed(true);
+    };
+
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('loadedmetadata', onMeta);
-    audio.addEventListener('ended', onEnd);
-    audio.addEventListener('error', () => setFailed(true));
+    audio.addEventListener('durationchange', onMeta);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('error', onError);
+
     return () => {
       audio.removeEventListener('timeupdate', onTime);
       audio.removeEventListener('loadedmetadata', onMeta);
-      audio.removeEventListener('ended', onEnd);
-    };
-  }, []);
-
-  // analyser sampling on the shared rAF loop, only while playing
-  useEffect(() => {
-    if (!playing || budget.waveform !== 'analyser') return;
-    const analyser = analyserRef.current;
-    if (!analyser) return;
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    const unsubscribe = subscribeRaf(() => {
-      analyser.getByteFrequencyData(data);
-      const per = Math.floor(data.length / BAR_COUNT) || 1;
-      const next: number[] = [];
-      for (let i = 0; i < BAR_COUNT; i++) {
-        let sum = 0;
-        for (let j = 0; j < per; j++) sum += data[i * per + j] ?? 0;
-        next.push(Math.max(0.08, Math.min(1, sum / per / 190)));
+      audio.removeEventListener('durationchange', onMeta);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('error', onError);
+      try {
+        audio.pause();
+      } catch {
+        /* ignore */
       }
-      setLevels(next);
-    });
-    return () => {
-      unsubscribe();
-      setLevels([]);
+      audio.removeAttribute('src');
+      try {
+        audio.load();
+      } catch {
+        /* ignore */
+      }
     };
-  }, [playing, budget.waveform]);
+  }, [src]);
 
-  // close the audio graph on unmount
+  // canPlayType fallback: some iOS builds refuse webm, for example.
   useEffect(() => {
-    return () => {
-      sourceRef.current?.disconnect();
-      analyserRef.current?.disconnect();
-      const ctx = ctxRef.current;
-      ctxRef.current = null;
-      if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => undefined);
-    };
-  }, []);
+    if (!mime) {
+      setUnsupported(false);
+      return;
+    }
+    let support: string;
+    try {
+      const probe = document.createElement('audio');
+      support = probe.canPlayType(mime);
+    } catch {
+      support = '';
+    }
+    setUnsupported(support === '');
+  }, [mime, src]);
 
   const toggle = async () => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (playing) {
+    if (playing || !audio.paused) {
       audio.pause();
-      setPlaying(false);
       return;
     }
-    ensureGraph();
-    if (ctxRef.current?.state === 'suspended') await ctxRef.current.resume().catch(() => undefined);
+    if (failed) {
+      setFailed(false);
+      try {
+        audio.load();
+      } catch {
+        /* ignore */
+      }
+    }
     try {
       await audio.play();
-      setPlaying(true);
     } catch {
+      setPlaying(false);
       setFailed(true);
     }
   };
 
+  const maxDuration = Math.max(0.1, duration > 0 ? duration : durationMs / 1000);
   const seek = (value: number) => {
     const audio = audioRef.current;
     if (!audio) return;
-    const max = Number.isFinite(audio.duration) ? audio.duration : duration;
-    audio.currentTime = Math.max(0, Math.min(max, value));
-    setCurrent(audio.currentTime);
+    const next = clamp(value, 0, maxDuration);
+    try {
+      audio.currentTime = next;
+    } catch {
+      /* ignore */
+    }
+    setCurrent(next);
   };
 
-  const ratio = duration > 0 ? Math.min(1, current / duration) : 0;
-  const activeBars = levels.length === BAR_COUNT ? levels : staticBars;
+  const ratio = maxDuration > 0 ? clamp(current / maxDuration, 0, 1) : 0;
   const elapsedLabel = formatClock(current * 1000);
-  const totalLabel = formatClock((duration || durationMs / 1000) * 1000);
+  const totalLabel = formatClock(maxDuration * 1000);
   const glow = budget.shadows;
+  const animateBars = playing && budget.tier !== 'low';
 
   if (failed) {
     return (
       <div
+        role="alert"
         className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-[12px]"
         style={{ borderColor: `${ink}22`, color: ink }}
       >
         <span className="opacity-70">{t('v_voiceFailed')}</span>
-        <a href={src} className="font-semibold underline underline-offset-2" download>
+        <a href={src} className="shrink-0 font-semibold underline underline-offset-2" download>
           {t('v_voiceDownload')}
         </a>
       </div>
@@ -193,14 +206,14 @@ export function VoiceNotePlayer({ src, durationMs, mime, accent, ink, dark, labe
         color: ink,
       }}
     >
-      <audio ref={audioRef} src={absolute(src)} preload="metadata" playsInline />
+      <audio ref={audioRef} src={src} preload="metadata" playsInline />
 
-      <motion.button
+      <button
         type="button"
         onClick={() => void toggle()}
         aria-label={playing ? t('v_pause') : t('v_play')}
-        whileTap={{ scale: 0.92 }}
-        className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full"
+        aria-pressed={playing}
+        className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-95"
         style={{ background: accent, color: '#fff' }}
       >
         {glow && (
@@ -214,43 +227,80 @@ export function VoiceNotePlayer({ src, durationMs, mime, accent, ink, dark, labe
             style={{ boxShadow: `0 0 0 6px ${accent}22, 0 0 22px ${accent}55` }}
           />
         )}
-        {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-[1px]" />}
-      </motion.button>
+        {playing ? (
+          <Pause className="relative h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Play className="relative h-4 w-4 translate-x-[1px]" aria-hidden="true" />
+        )}
+      </button>
 
       <div className="min-w-0 flex-1">
         {label && (
-          <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.16em] opacity-50">{label}</p>
+          <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.16em] opacity-50">
+            {label}
+          </p>
         )}
-        <div className="relative flex h-9 items-center gap-[3px]">
-          {activeBars.map((h, i) => {
-            const played = i / BAR_COUNT <= ratio;
+
+        {/* waveform: transform-only bars, animated only while playing */}
+        <div className="flex h-8 items-center gap-[3px]" aria-hidden="true">
+          {bars.map((h, i) => {
+            const lo = 0.18 + h * 0.22;
+            const heightPx = Math.round(12 + h * 20);
+            const played = ratio > 0 && i / BAR_COUNT <= ratio;
+            const style = {
+              height: `${heightPx}px`,
+              background: played ? accent : `${ink}33`,
+              opacity: played ? 1 : 0.7,
+              '--de-bar-lo': lo.toFixed(3),
+              animationDelay: `${((i % 7) * 0.1).toFixed(2)}s`,
+              animationDuration: `${(0.85 + (i % 5) * 0.1).toFixed(2)}s`,
+              transform: animateBars ? undefined : `scaleY(${lo.toFixed(3)})`,
+              transformOrigin: 'center',
+            } as CSSProperties;
             return (
               <span
                 key={i}
-                className="flex-1 rounded-full transition-[height,opacity] duration-100"
-                style={{
-                  height: `${Math.round(6 + h * 26)}px`,
-                  background: played ? accent : `${ink}33`,
-                  opacity: played ? 1 : 0.7,
-                  minWidth: 2,
-                }}
+                className={`de-voice-bar min-w-[2px] flex-1 rounded-full transition-colors duration-150 ${
+                  animateBars ? 'is-playing' : ''
+                }`}
+                style={style}
               />
             );
           })}
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0.1, duration || durationMs / 1000)}
-            step={0.05}
-            value={current}
-            onChange={(e) => seek(Number(e.target.value))}
-            aria-label={t('v_scrub')}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          />
         </div>
-        <div className="mt-0.5 flex items-center justify-between text-[10px] font-medium tabular-nums opacity-55">
-          <span>{elapsedLabel}</span>
-          <span>{totalLabel}</span>
+
+        {/* visible progress bar + seek */}
+        <div dir="ltr" className="mt-1.5">
+          <div className="relative h-6">
+            <div
+              className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full"
+              style={{ background: `${ink}1f` }}
+            >
+              <div
+                className="h-full w-full origin-left rounded-full"
+                style={{
+                  background: accent,
+                  transform: `scaleX(${ratio})`,
+                  transition: playing ? 'transform 120ms linear' : 'none',
+                }}
+              />
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={maxDuration}
+              step={0.05}
+              value={clamp(current, 0, maxDuration)}
+              onChange={(e) => seek(Number(e.target.value))}
+              aria-label={t('v_scrub')}
+              aria-valuetext={`${elapsedLabel} / ${totalLabel}`}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </div>
+          <div className="flex items-center justify-between text-[10px] font-medium tabular-nums opacity-55">
+            <span>{elapsedLabel}</span>
+            <span>{totalLabel}</span>
+          </div>
         </div>
       </div>
 

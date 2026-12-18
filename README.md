@@ -6,7 +6,7 @@ Pick a theme, write a letter, add photos and an optional voice note, seal it wit
 
 Built with **React + Vite + TypeScript** on the front end and **Express + SQLite** on the back end. A quality-tier system (`high` / `medium` / `low`) keeps animations, particles, blur/shadows and audio waveforms inside a budget on slower phones.
 
-**Live demo:** <https://timeline-envelops.vercel.app> — hosted on Vercel (Hobby) with Supabase (Free) for Postgres and media storage. No account needed.
+**Live demo:** <https://hivelops.vercel.app> — hosted on Vercel (Hobby) with Supabase (Free) for Postgres and media storage. No account needed.
 
 ---
 
@@ -351,8 +351,9 @@ The local app keeps using SQLite with zero setup. For a hosted deployment, the s
    ```
    The deployed function also seeds lazily on the first `/api/samples`, `/api/x/samples` or health request, and cleans up expired rows at most every 5 minutes per instance.
 4. **Import the GitHub repo into Vercel** (Hobby plan). `vercel.json` supplies the build (`npm run build`), output directory (`dist/client`), function entry (`api/index.ts`, 60 s max duration), API/SPA rewrites and immutable asset caching.
-5. **Add Vercel environment variables** (Production, and Preview if desired): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=envelopes`, and optionally `PUBLIC_BASE_URL=https://<project>.vercel.app` (share links also derive the origin per request). Redeploy after changing variables.
-6. **Verify** `https://<project>.vercel.app/healthz` returns `ok: true`, then create → open → reply on an envelope and check `/x` samples. Media URLs point at `…/storage/v1/object/public/envelopes/…`.
+5. **Add Vercel environment variables** (Production, and Preview if desired): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=envelopes`, and optionally `PUBLIC_BASE_URL=https://hivelops.vercel.app` (share links also derive the origin per request). Redeploy after changing variables.
+6. **Verify** `https://hivelops.vercel.app/healthz` returns `ok: true`, then create → open → reply on an envelope and check `/x` samples. Media URLs point at `…/storage/v1/object/public/envelopes/…`.
+7. **Domains.** Production is served from `https://hivelops.vercel.app` (Project → Settings → Domains). The earlier `timeline-envelops.vercel.app` address stays attached as an alias so links shared before the rename keep working.
 
 Hosted caveats: Vercel Functions cap a single request body at about **4.5 MB**. The builder compresses each photo in the browser (WebP, max 1600 px) and allows up to 10 photos / 24 MB for local runs, so a hosted create with several large photos can hit the platform limit before the app's own 24 MB guard; the envelope limit on Vercel is therefore effectively smaller (keep total upload under ~4.5 MB). Local SQLite mode is unchanged and still supports the full 24 MB.
 

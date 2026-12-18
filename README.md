@@ -39,7 +39,7 @@ On boot the server seeds **one sample envelope per theme** plus **live preview r
 | `npm run preview` | Serve the built client via Vite preview |
 | `npm run seed` | `tsx server/seed.ts` (seeding also runs automatically at server boot) |
 | `npm run typecheck` | `tsc --noEmit` (strict) |
-| `npm test` | Vitest unit suite (55 tests: derangement, chat parser, MIME sniffing, capsule maths, music catalog/validation, audio levels, PWA manifest/SW checks) |
+| `npm test` | Vitest unit suite (62 tests: derangement, chat parser, MIME sniffing, capsule maths, music catalog/validation, audio levels, PWA manifest/SW checks, terms gate) |
 | `npm run test:e2e` | Playwright mobile smoke suite (20 tests) |
 | `npm run test:api` | End-to-end API script — `node scripts/verify-experiences.mjs` (51 checks) |
 | `npm run lint` | ESLint flat config (TypeScript + React Hooks) |
@@ -205,6 +205,14 @@ Other hub details:
 - **Never cached:** `/api/*`, `/uploads/*`, `/audio/*`, `/sw.js`, non-GET requests, cross-origin requests and range requests. Envelope data, photos, voice notes and music are always fetched from the network.
 - Hosting headers for `/sw.js` (`Cache-Control: no-cache`, `Service-Worker-Allowed: /`), `/manifest.webmanifest` (`application/manifest+json`, `no-cache`) and `/icons/*` are set in both `vercel.json` and the Express static server.
 - `tests/pwa.test.ts` checks manifest fields, real PNG icon dimensions, index.html wiring, production-only registration and the service worker's cache exclusions.
+
+### First-visit Terms & Conditions gate
+
+- A new visitor (no saved acceptance) gets a compact, centred, bilingual (EN/UR, RTL-aware) Terms & Conditions modal before any route renders — the app stays unmounted behind it until **I Agree** is tapped.
+- **Accept** saves `{ accepted: true, version, acceptedAt }` to `localStorage` under `terms_accepted` and unlocks immediately. **Decline** keeps the gate closed and shows a polite notice. Outside clicks and Escape cannot dismiss it; focus is trapped and body scroll is locked while the modal is open.
+- Copy covers media/voice storage, retention period, respectful use and shared-link privacy. Everything editable — **version**, **retention days** (rendered into the copy as `{days}`), storage key and EN/UR text — lives in [`client/src/lib/terms.ts`](client/src/lib/terms.ts); the modal UI is [`client/src/components/TermsGate.tsx`](client/src/components/TermsGate.tsx). Bump `version` to re-prompt everyone after changing the terms.
+- The gate is client-side only, so raw HTML is unchanged for link-preview crawlers; static Open Graph/Twitter tags live in `client/index.html`. Transitions animate only `opacity`/`transform` and respect `prefers-reduced-motion`.
+- `tests/terms.test.ts` covers acceptance storage, version mismatches, clearing and copy interpolation.
 
 ### Loading, fonts, media & caching
 

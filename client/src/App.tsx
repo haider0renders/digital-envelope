@@ -5,6 +5,7 @@ import { ArrowLeft, PenLine } from 'lucide-react';
 import { LanguageToggle, useI18n } from '@/lib/i18n';
 import Home from '@/pages/Home';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { TermsGate } from '@/components/TermsGate';
 
 // Route-level code splitting: the builder and the receiver are only fetched
 // when someone actually opens them.
@@ -84,7 +85,7 @@ function NotFound() {
 
 export default function App() {
   return (
-    <>
+    <TermsGate>
       <ScrollToTop />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
@@ -124,6 +125,6 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-    </>
+    </TermsGate>
   );
 }

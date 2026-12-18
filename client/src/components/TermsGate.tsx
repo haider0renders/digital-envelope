@@ -108,7 +108,12 @@ export function TermsGate({ children }: { children: ReactNode }) {
               onKeyDown={trapFocus}
               initial={{ opacity: 0, scale: reduced ? 1 : 0.94, y: reduced ? 0 : 14 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 8 }}
+              exit={{
+                opacity: 0,
+                scale: reduced ? 1 : 0.97,
+                y: reduced ? 0 : 8,
+                transition: { duration: reduced ? 0 : 0.18, ease: 'easeOut' },
+              }}
               transition={cardSpring}
               className="relative flex w-full max-w-[460px] flex-col overflow-hidden rounded-[28px] border border-white/60 bg-[#fffaf4] text-[#3c2533] shadow-lift outline-none"
               style={{
